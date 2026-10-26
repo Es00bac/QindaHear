@@ -7,9 +7,10 @@ inherit cmake xdg
 
 DESCRIPTION="Native microphone sound amplifier with speech denoising and per-ear EQ"
 HOMEPAGE="https://github.com/Es00bac/QindaGentoo"
+# Immutable archive from QindaHear hub commit 2171bad475afd95779f0f0c6e35cdebcbab9d885.
 SRC_URI="${PF}.tar.xz"
-RESTRICT="fetch !test? ( test )"
 S="${WORKDIR}/QindaHear-${PV}"
+RESTRICT="fetch !test? ( test )"
 
 LICENSE="GPL-3+"
 SLOT="0"
@@ -27,7 +28,8 @@ BDEPEND="virtual/pkgconfig"
 
 pkg_nofetch() {
 	einfo "Create the immutable source archive from the QindaHear hub:"
-	einfo "git -C ~/work_SPaC3/QindaHear archive --prefix=QindaHear-${PV}/ HEAD | xz > ${DISTDIR}/${PF}.tar.xz"
+	einfo "git -C ~/work_SPaC3/QindaHear archive --prefix=QindaHear-${PV}/ 2171bad | xz > ${PF}.tar.xz"
+	einfo "Place that archive in your configured Portage DISTDIR."
 }
 
 src_configure() {
