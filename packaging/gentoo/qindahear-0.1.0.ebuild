@@ -10,12 +10,12 @@ HOMEPAGE="https://github.com/Es00bac/QindaGentoo"
 # Immutable archive from QindaHear hub commit 2171bad475afd95779f0f0c6e35cdebcbab9d885.
 SRC_URI="${PF}.tar.xz"
 S="${WORKDIR}/QindaHear-${PV}"
-RESTRICT="fetch !test? ( test )"
 
 LICENSE="GPL-3+"
 SLOT="0"
 KEYWORDS="~amd64"
 IUSE="test"
+RESTRICT="fetch !test? ( test )"
 
 RDEPEND="
 	>=dev-qt/qtbase-6.5:6=[gui,widgets]
