@@ -130,6 +130,8 @@ void Audio::enqueue(const float *data, size_t samples) {
   filled += samples;
 }
 void Audio::capture() {
+  if (!devicesVerified || deviceMoved)
+    return;
   const void *data = nullptr;
   size_t bytes = 0;
   while (pa_stream_readable_size(record) > 0) {
@@ -187,7 +189,8 @@ void Audio::capture() {
   }
 }
 void Audio::playback(size_t bytes) {
-  if (!play || pa_stream_get_state(play) != PA_STREAM_READY)
+  if (!devicesVerified || deviceMoved || !play ||
+      pa_stream_get_state(play) != PA_STREAM_READY)
     return;
   // Write only available sound; prebuffering handles startup and short
   // scheduling gaps.
@@ -220,6 +223,8 @@ void Audio::run() {
   ramp = 0;
   previousMute = false;
   writeFailed = false;
+  devicesVerified = false;
+  deviceMoved = false;
   auto *m = pa_mainloop_new();
   auto *props = pa_proplist_new();
   pa_proplist_sets(props, PA_PROP_APPLICATION_NAME, "QindaHear");
@@ -239,6 +244,17 @@ void Audio::run() {
     play = pa_stream_new(c, "QindaHear · enhanced listening", &out, nullptr);
     pa_stream_set_read_callback(record, readCallback, this);
     pa_stream_set_write_callback(play, writeCallback, this);
+    auto moved = [](pa_stream *, void *data) {
+      auto *audio = static_cast<Audio *>(data);
+      audio->deviceMoved = true;
+      if (audio->play) {
+        auto *op = pa_stream_cork(audio->play, 1, nullptr, nullptr);
+        if (op)
+          pa_operation_unref(op);
+      }
+    };
+    pa_stream_set_moved_callback(record, moved, this);
+    pa_stream_set_moved_callback(play, moved, this);
     pa_stream_set_underflow_callback(
         play,
         [](pa_stream *, void *p) { static_cast<Audio *>(p)->underruns++; },
@@ -250,7 +266,8 @@ void Audio::run() {
                               1920, uint32_t(-1)};
     auto flags = pa_stream_flags_t(
         PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE |
-        PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_DONT_MOVE);
+        PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_DONT_MOVE |
+        PA_STREAM_START_CORKED);
     pa_cvolume volume;
     pa_cvolume_set(&volume, 2, PA_VOLUME_NORM);
     if (pa_stream_connect_playback(play, outputName.toUtf8().constData(),
@@ -263,6 +280,11 @@ void Audio::run() {
     timer.start();
     while (error.isEmpty() && !stopping) {
       int result = pa_mainloop_iterate(m, 0, nullptr);
+      if (deviceMoved) {
+        error = "The selected audio route changed. Monitoring stopped instead "
+                "of using another device.";
+        break;
+      }
       if (writeFailed) {
         error = "The selected output stopped accepting audio.";
         break;
@@ -275,6 +297,25 @@ void Audio::run() {
         break;
       }
       if (!announced && rs == PA_STREAM_READY && ps == PA_STREAM_READY) {
+        const char *actualInput = pa_stream_get_device_name(record);
+        const char *actualOutput = pa_stream_get_device_name(play);
+        if (!actualInput || !actualOutput ||
+            QString::fromUtf8(actualInput) != inputName ||
+            QString::fromUtf8(actualOutput) != outputName) {
+          error = "The audio server could not open the exact selected devices. "
+                  "Refresh and select connected devices; default-device "
+                  "fallback was blocked.";
+          break;
+        }
+        devicesVerified = true;
+        auto *inputOp = pa_stream_cork(record, 0, nullptr, nullptr);
+        auto *outputOp = pa_stream_cork(play, 0, nullptr, nullptr);
+        if (!inputOp || !outputOp)
+          error = "Cannot start the selected audio route.";
+        if (inputOp)
+          pa_operation_unref(inputOp);
+        if (outputOp)
+          pa_operation_unref(outputOp);
         announced = true;
         emit ready();
       }

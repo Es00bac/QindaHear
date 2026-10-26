@@ -58,5 +58,6 @@ private:
   unsigned underruns = 0, dropped = 0;
   float ramp = 0;
   bool previousMute = false, writeFailed = false;
+  bool devicesVerified = false, deviceMoved = false;
   void enqueue(const float *data, size_t samples);
 };
