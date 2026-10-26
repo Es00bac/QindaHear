@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=QindaHear
+GenericName=Sound Amplifier
+Comment=Hear your surroundings with microphone amplification and speech noise reduction
+Exec=qindahear
+Icon=qindahear
+Terminal=false
+Categories=AudioVideo;Audio;Accessibility;
+Keywords=Microphone;Razer;Hearing;Amplifier;Equalizer;Noise;
+StartupNotify=true
